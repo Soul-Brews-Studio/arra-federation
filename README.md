@@ -68,3 +68,5 @@ just install    # copy this checkout to ~/.arra/plugins/arra-federation
 `tests/golden/*.json` is what arra's own federation extension answered (recorded from it before it was removed from core, arra `12c57cf4`): `parity.json` (48 requests, route level), `wire.json` and `auth.json` (the real app), `hub.json` (the hub door beside it). The tests compare the plugin with those files, so they need no old core. To record again, on an arra that still has the extension: `RECORD_GOLDEN=1 ARRA_CORE=<that checkout> bun test scripts/record-golden.test.ts`.
 
 `capability-provider.ts` is a verbatim copy of the provider that was in core (`src/federation/capability-provider.ts` at `12c57cf4`); keep it that way. Files stay at 250 lines or fewer. MIT license.
+
+Versioning: CalVer `yy.m.d-alpha.HMM`, `just calver` to bump.
