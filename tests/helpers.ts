@@ -21,8 +21,11 @@ export function cleanEnv(extra: Record<string, string> = {}): void {
   for (const k of Object.keys(FIXED_ENV)) if (!process.env[k]) delete process.env[k];
 }
 
+/** What `ctx.host` is on arra's SDK 0.2.0, as far as this plugin looks: the version, and a log. */
+export const HOST = { sdk: { version: '0.2.0' }, log: { info() {}, warn() {}, error() {} } };
+
 /** A fresh default provider in the plugin, as init makes one at boot. */
-export function freshPlugin(): void { setProviderForTests(null); plugin.init(); }
+export function freshPlugin(): void { setProviderForTests(null); plugin.init({ host: HOST }); }
 
 /** What Elysia hands a route as `body`: parsed JSON or form, the raw text for anything else, undefined when empty. */
 export async function parseBody(request: Request): Promise<unknown> {
@@ -41,7 +44,7 @@ export async function call(method: string, path: string, init: RequestInit = {})
   if (!route) return new Response('NOT_FOUND', { status: 404 });
   const request = new Request(new URL(path, 'http://local'), { ...init, method });
   const body = method === 'GET' ? undefined : await parseBody(request);
-  const result = await (plugin as any)[route.handler]({ source: 'api', plugin: manifest.name, request, body, query: {}, params: {}, args: body });
+  const result = await (plugin as any)[route.handler]({ source: 'api', plugin: manifest.name, request, body, query: {}, params: {}, args: body, host: HOST });
   if (!(result instanceof Response)) throw new Error(`handler ${route.handler} returned a ${typeof result}, not a Response`);
   return result;
 }

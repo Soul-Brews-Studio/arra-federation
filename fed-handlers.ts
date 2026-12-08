@@ -1,10 +1,15 @@
 // The four federation routes over one provider (the node list lives here, in memory, as it does in core).
-// Every handler asks the guard first, then for the provider; no provider means 503, never an answer from nothing.
+// There is no token check in this file: arra checks the API token and the API key before it calls a plugin route (#3152,
+// src/plugins/route-guard.ts). What this file does instead is refuse to run on a host that does not (SDK older than 0.2.0
+// never passes the check, and does not pass `ctx.host` either), and answer 503 when there is no provider: never an answer from nothing.
 import { createDefaultFederationProvider, type FederationCapabilityProvider, type MeshNodeInput } from './capability-provider.ts';
-import { refusal } from './fed-guard.ts';
 import { refuse, validationResponse } from './fed-validate.ts';
 
-type Ctx = { request?: Request; body?: unknown };
+type Host = { sdk?: { version?: string }; log?: { info?: (message: string, fields?: Record<string, unknown>) => void } };
+type Ctx = { request?: Request; body?: unknown; host?: Host };
+
+/** The first SDK in which arra guards plugin routes itself; a plugin runs on a host without `ctx.host` only on an older arra. */
+export const MIN_SDK = '0.2.0';
 
 let provider: FederationCapabilityProvider | null = null;
 
@@ -26,18 +31,27 @@ const json = (body: unknown, status = 200): Response =>
 const standard = (body: object): Response => json({ success: true, data: body, ...body });
 
 const unavailable = (): Response => json({ ok: false, error: 'federation provider unavailable' }, 503);
+const hostTooOld = (): Response => json({ ok: false, error: `federation needs arra plugin SDK ${MIN_SDK} or newer` }, 503);
 
-/** The guard, then the provider; a Response means "answer with this". */
+/** True when `ctx.host` says an SDK of at least MIN_SDK; anything else (no host, no version, a range Bun cannot read) is false. */
+export function hostIsNew(host: Host | undefined): boolean {
+  const version = host?.sdk?.version;
+  try { return typeof version === 'string' && Bun.semver.satisfies(version, `>=${MIN_SDK}`); } catch { return false; }
+}
+
+/** The host check, then the provider; a Response means "answer with this". */
 function gate(ctx: Ctx): { stop: Response } | { provider: FederationCapabilityProvider } {
-  const refused = refusal(ctx.request);
-  if (refused) return { stop: refused };
+  if (!hostIsNew(ctx.host)) return { stop: hostTooOld() };
   const p = current();
   return p ? { provider: p } : { stop: unavailable() };
 }
 
 /** Lifecycle init: build the provider now so a failure shows as `degraded` in the plugin registry instead of on the first call. */
-export function init(): { ok: true } {
-  if (!current()) throw new Error('federation provider failed to start (check ORACLE_HTTP_URL / ORACLE_API)');
+export function init(ctx: Ctx = {}): { ok: true } {
+  if (!hostIsNew(ctx.host)) throw new Error(`federation needs arra plugin SDK ${MIN_SDK} or newer`);
+  const made = current();
+  if (!made) throw new Error('federation provider failed to start (check ORACLE_HTTP_URL / ORACLE_API)');
+  ctx.host?.log?.info?.('federation provider ready', { nodes: made.listNodes().length });
   return { ok: true };
 }
 

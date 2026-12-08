@@ -1,7 +1,7 @@
 // What arra's loader (src/plugins/unified-loader.ts) needs from this plugin: every handler plugin.json names is an export of
 // index.ts, the paths and methods are the four core has, the lifecycle names an export, and there is no `default` to fall back to.
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as plugin from '../index.ts';
 import { manifest, root } from './helpers.ts';
@@ -37,9 +37,16 @@ describe('plugin.json against index.ts', () => {
     for (const k of ['mcpTools', 'pages', 'ui', 'menu', 'cliSubcommands', 'proxy', 'server']) expect(manifest[k]).toBeUndefined();
   });
 
+  test('it asks for SDK 0.2.0 and needs nothing from ctx.host beyond what is always there; it carries no token check of its own', () => {
+    expect(manifest.sdk).toBe('^0.2.0');
+    expect(manifest.host).toEqual({ needs: [] });
+    expect(existsSync(join(root, 'fed-guard.ts'))).toBe(false);          // arra guards the route (#3152): tests/auth.test.ts proves it on the real app
+    for (const f of ['index.ts', 'fed-handlers.ts', 'fed-validate.ts', 'capability-provider.ts']) expect([f, /ARRA_API_(TOKEN|KEY)/.test(readFileSync(join(root, f), 'utf8'))]).toEqual([f, false]);
+  });
+
   test('the shipped files stay at 250 lines or fewer, and hold no address or secret', () => {
     for (const f of readdirSync(root, { recursive: true }) as string[]) {
-      if (!/\.(ts|json|md|mjs)$/.test(f) || f.startsWith('node_modules') || f.startsWith('.git/')) continue;
+      if (!/\.(ts|json|md|mjs)$/.test(f) || f.startsWith('node_modules') || f.startsWith('.git/') || f.startsWith('tests/golden/')) continue;
       const text = readFileSync(join(root, f), 'utf8');
       expect([f, text.split('\n').length <= 250]).toEqual([f, true]);
       if (f.startsWith('tests/')) continue;

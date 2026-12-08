@@ -28,7 +28,8 @@ export function installCanary(dir: string): void {
   writeFileSync(join(to, 'index.ts'), 'export const h = () => ({ reached: true });');
 }
 
-export async function buildWorld(): Promise<World> {
+/** `withCore` also builds the world with core's own federation extension on: only the golden recorder, run on a core that still has it. */
+export async function buildWorld(withCore = false): Promise<World> {
   if (!hasCore) throw new Error('no core');
   const tmp = mkdtempSync(join(tmpdir(), 'arra-federation-wire-'));
   process.env.ORACLE_DATA_DIR = tmp;
@@ -49,10 +50,10 @@ export async function buildWorld(): Promise<World> {
   };
   const plugins = join(tmp, 'plugins'); installCopy(plugins);
   const canary = join(tmp, 'canary-plugins'); installCanary(canary);
-  const coreApp = await make([], true);
+  const coreApp = withCore ? await make([], true) : null;
   const pluginApp = await make([plugins], false);
   const unprotected = await make([canary], false);
   const none = await make([], false);
-  return { core: coreApp.fetch, plugin: pluginApp.fetch, unprotected: unprotected.fetch, none: none.fetch, runtime: pluginApp.runtime, tmp, make,
+  return { core: coreApp?.fetch ?? (async () => { throw new Error('built without the core extension'); }), plugin: pluginApp.fetch, unprotected: unprotected.fetch, none: none.fetch, runtime: pluginApp.runtime, tmp, make,
     cleanup: () => { ext.setExtensionsForTests(null); rmSync(tmp, { recursive: true, force: true }); } };
 }

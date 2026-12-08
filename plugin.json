@@ -1,6 +1,8 @@
 {
   "name": "arra-federation",
   "version": "0.1.0",
+  "sdk": "^0.2.0",
+  "host": { "needs": [] },
   "description": "Federation mesh capability provider: register nodes, list capabilities. Nodes are kept in memory.",
   "entry": "./index.ts",
   "tier": "extra",
