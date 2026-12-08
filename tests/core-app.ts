@@ -4,11 +4,12 @@
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CORE, FIXED_ENV, hasCore, root } from './helpers.ts';
+import { CORE, FIXED_ENV, HUB_DIR, hasCore, hasHub, root } from './helpers.ts';
 
 export type Fetch = (path: string, init?: RequestInit) => Promise<Response>;
 export type Made = { runtime: any; fetch: Fetch };
-export type World = { core: Fetch; plugin: Fetch; unprotected: Fetch; none: Fetch; runtime: any; tmp: string; make: (dirs: string[], optIn?: boolean) => Promise<Made>; cleanup: () => void };
+/** `hub`: the arra-hub plugin alone, `both`: it beside this plugin (null when the arra-hub checkout is not there: see hasHub). */
+export type World = { core: Fetch; plugin: Fetch; hub: Fetch | null; both: Fetch | null; unprotected: Fetch; none: Fetch; runtime: any; tmp: string; make: (dirs: string[], optIn?: boolean) => Promise<Made>; cleanup: () => void };
 
 const SKIP = new Set(['.git', 'node_modules', 'tests', 'scripts']);
 
@@ -18,6 +19,13 @@ export function installCopy(dir: string, name = 'arra-federation', overrides: Re
   mkdirSync(to, { recursive: true });
   for (const f of readdirSync(root)) if (!SKIP.has(f)) cpSync(join(root, f), join(to, f), { recursive: true });
   for (const [file, text] of Object.entries(overrides)) writeFileSync(join(to, file), text);   // a damaged copy, for the fail-closed tests
+}
+
+/** A copy of the arra-hub plugin (its shipped files only) in `dir/hub`: the door that left core at #3140 (plugin.json name `hub`). */
+export function installHub(dir: string): void {
+  const to = join(dir, 'hub');
+  mkdirSync(to, { recursive: true });
+  for (const f of readdirSync(HUB_DIR)) if (!SKIP.has(f)) cpSync(join(HUB_DIR, f), join(to, f), { recursive: true });
 }
 
 /** A plugin that answers a federation-prefix route with no auth of its own: the canary for "does the host guard plugin routes". */
@@ -53,7 +61,11 @@ export async function buildWorld(withCore = false): Promise<World> {
   const coreApp = withCore ? await make([], true) : null;
   const pluginApp = await make([plugins], false);
   const unprotected = await make([canary], false);
+  const hubDir = join(tmp, 'hub-plugins'); const bothDir = join(tmp, 'both-plugins');
+  if (hasHub) { installHub(hubDir); installHub(bothDir); installCopy(bothDir); }
+  const hubApp = hasHub ? await make([hubDir], false) : null;
+  const bothApp = hasHub ? await make([bothDir], false) : null;
   const none = await make([], false);
-  return { core: coreApp?.fetch ?? (async () => { throw new Error('built without the core extension'); }), plugin: pluginApp.fetch, unprotected: unprotected.fetch, none: none.fetch, runtime: pluginApp.runtime, tmp, make,
+  return { core: coreApp?.fetch ?? (async () => { throw new Error('built without the core extension'); }), plugin: pluginApp.fetch, hub: hubApp?.fetch ?? null, both: bothApp?.fetch ?? null, unprotected: unprotected.fetch, none: none.fetch, runtime: pluginApp.runtime, tmp, make,
     cleanup: () => { ext.setExtensionsForTests(null); rmSync(tmp, { recursive: true, force: true }); } };
 }

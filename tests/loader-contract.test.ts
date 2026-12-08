@@ -26,7 +26,7 @@ describe('plugin.json against index.ts', () => {
     });
   });
 
-  test('none of the paths is one of the hub door\'s (src/routes/hub/routes.gen.ts), so both can be mounted', () => {
+  test('none of the paths is one of the hub door\'s (the arra-hub plugin, once src/routes/hub in core; tests/wire.test.ts reads its manifest), so both can be mounted', () => {
     const hub = ['/api/federation/doc/:id', '/api/federation/hub', '/api/federation/join', '/api/federation/search', '/api/federation/share',
       '/api/federation/snapshots', '/api/federation/snapshots/:file', '/api/federation/vault'];
     for (const r of manifest.apiRoutes) expect(hub).not.toContain(r.path);

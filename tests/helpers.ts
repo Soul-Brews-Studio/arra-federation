@@ -11,6 +11,11 @@ export const manifest = JSON.parse(readFileSync(join(root, 'plugin.json'), 'utf8
 export const CORE = process.env.ARRA_CORE ?? join(root, '..', 'arra-oracle-v3');
 export const hasCore = existsSync(join(CORE, 'src', 'server.ts')) && existsSync(join(CORE, 'node_modules'));
 
+/** The hub door left core (arra #3140) and lives in the plugin Soul-Brews-Studio/arra-hub: ARRA_HUB, else the sibling folder of this repo. */
+export const HUB_DIR = process.env.ARRA_HUB ?? join(root, '..', 'arra-hub');
+export const hasHub = hasCore && existsSync(join(HUB_DIR, 'plugin.json')) && existsSync(join(HUB_DIR, 'index.ts'));
+if (hasCore && !hasHub) console.log(`skip: the hub-door tests need the arra-hub plugin (checked out at ${HUB_DIR}; set ARRA_HUB=<path> or clone Soul-Brews-Studio/arra-hub next to this repo)`);
+
 /** The self node the default provider builds from the env (fixed so core and plugin make the same one). */
 export const FIXED_ENV = { ORACLE_HTTP_URL: 'https://oracle.example.test/api?drop=1', ORACLE_API: '', ORACLE_PORT: '', PORT: '' };
 const KEYS = ['ARRA_API_TOKEN', 'ARRA_API_KEY', ...Object.keys(FIXED_ENV)];

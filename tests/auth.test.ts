@@ -16,7 +16,7 @@ const VOLATILE = ['x-request-id', 'x-correlation-id', 'date', 'content-length', 
 const headersOf = (res: Response) => Object.fromEntries([...res.headers.entries()].filter(([k]) => !VOLATILE.includes(k)).sort(([a], [b]) => a.localeCompare(b)));
 
 let w: World;
-beforeAll(async () => { if (!hasCore) return; cleanEnv(); w = await buildWorld(); });
+beforeAll(async () => { if (!hasCore) return; cleanEnv(); w = await buildWorld(); }, 60_000);
 afterAll(() => { cleanEnv(); w?.cleanup(); });
 
 const REG = '/api/federation/mesh/nodes/register';
