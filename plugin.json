@@ -1,0 +1,14 @@
+{
+  "name": "arra-federation",
+  "version": "0.1.0",
+  "description": "Federation mesh capability provider: register nodes, list capabilities. Nodes are kept in memory.",
+  "entry": "./index.ts",
+  "tier": "extra",
+  "lifecycle": { "init": "init" },
+  "apiRoutes": [
+    { "path": "/api/federation/status", "methods": ["GET"], "handler": "status" },
+    { "path": "/api/federation/capabilities", "methods": ["GET"], "handler": "capabilities" },
+    { "path": "/api/federation/mesh/nodes", "methods": ["GET"], "handler": "nodes" },
+    { "path": "/api/federation/mesh/nodes/register", "methods": ["POST"], "handler": "register" }
+  ]
+}
